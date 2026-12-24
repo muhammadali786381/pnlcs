@@ -1,4 +1,5 @@
 #!/bin/sh
+# pnlcs container entrypoint
 set -e
 
 cd /var/www/html
