@@ -3,6 +3,16 @@ set -e
 
 cd /var/www/html
 
+# Ensure .env exists (key:generate needs it)
+if [ ! -f .env ]; then
+    cp .env.example .env
+fi
+
+# Ensure storage directories exist
+mkdir -p storage/logs storage/framework/cache storage/framework/sessions storage/framework/views
+chown -R www-data:www-data storage bootstrap/cache
+chmod -R 775 storage bootstrap/cache
+
 # Generate key if missing
 if [ -z "$APP_KEY" ] || [ "$APP_KEY" = "" ]; then
     php artisan key:generate --force
