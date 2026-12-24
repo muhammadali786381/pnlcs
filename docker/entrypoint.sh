@@ -9,8 +9,8 @@ if [ ! -f .env ]; then
     cp .env.example .env
 fi
 
-# Ensure storage directories exist
-mkdir -p storage/logs storage/framework/cache storage/framework/sessions storage/framework/views
+# Ensure storage directories exist (including file cache subdirs)
+mkdir -p storage/logs storage/framework/cache/data storage/framework/sessions storage/framework/views storage/framework/testing
 chown -R www-data:www-data storage bootstrap/cache
 chmod -R 775 storage bootstrap/cache
 
