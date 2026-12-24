@@ -94,7 +94,14 @@
     </div>
 </div>
 
-{{-- Replies --}}
+{{-- Replies, and which end of them comes first --}}
+@if($ticket->replies->count() > 1)
+<div style="text-align:right;margin-bottom:8px;">
+    <a href="{{ route('admin.tickets.show', ['ticket' => $ticket, 'order' => $newestFirst ? 'oldest' : 'newest']) }}" id="reply-order-toggle" style="font-size:12px;">
+        {{ $newestFirst ? __('admin.tickets.order_oldest_first') : __('admin.tickets.order_newest_first') }}
+    </a>
+</div>
+@endif
 @foreach($ticket->replies as $reply)
 <div style="margin-bottom:10px;border-radius:4px;overflow:hidden;border:1px solid {{ $reply->admin ? '#bce8f1' : '#ddd' }};border-left:4px solid {{ $reply->admin ? '#31708f' : '#ccc' }};">
     <div style="padding:8px 15px;background:{{ $reply->admin ? '#d9edf7' : '#f9f9f9' }};display:flex;justify-content:space-between;align-items:center;">
@@ -109,6 +116,13 @@
     <div style="padding:12px 15px;font-size:13px;line-height:1.6;color:#333;background:#fff;">{!! nl2br(e($reply->message)) !!}
         @if($reply->attachmentPaths())
         @include('admin.tickets.attachments', ['paths' => $reply->attachmentPaths(), 'url' => fn ($i) => route('admin.tickets.reply.attachment', [$ticket, $reply->id, $i])])
+        @endif
+        @if($reply->original_message)
+        {{-- The emailed reply as it arrived, quote and all: the import kept only the new text (#627). --}}
+        <details class="ticket-original-email" style="margin-top:10px;">
+            <summary style="cursor:pointer;font-size:12px;color:#777;">{{ __('admin.tickets.show_original_email') }}</summary>
+            <div style="margin-top:8px;padding:10px 12px;background:#f9f9f9;border:1px solid #eee;border-radius:4px;font-size:12px;color:#555;">{!! nl2br(e($reply->original_message)) !!}</div>
+        </details>
         @endif
         @include('admin.tickets.message-edit', ['message' => $reply, 'updateUrl' => route('admin.tickets.replies.update', [$ticket, $reply]), 'removeUrl' => route('admin.tickets.replies.destroy', [$ticket, $reply])])
     </div>

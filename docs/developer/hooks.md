@@ -82,10 +82,11 @@ $results = run_hook('MyCustomPoint', ['foo' => $bar]);
 | `ServiceSuspended` | service, reason | service suspended |
 | `ServiceUnsuspended` | service | suspension lifted (on a server, or locally for a service with none) |
 | `ServiceTerminated` | service | service terminated |
+| `ServiceHostingFeatures` | service, features | the client area asks which hosting tools a service offers (`features`: the keys its server module returned). Return an array of keys to keep only those; the tool pages refuse the others as well. Return nothing to leave the list alone |
 | `InvoiceCancelled` | invoice | an invoice was cancelled (admin, bulk action or API) |
 | `ClientEdit` | client, userid, changes, olddata | a client's own details changed (not the balance) |
 | `ClientDelete` | client, userid | a client is about to be deleted |
-| `EmailPreSend` | to, subject, message | a mail is about to leave; return `['abortsend' => true]` to stop it |
+| `EmailPreSend` | to, subject, message, messagename, mailable, reltype, relid, related | a mail is about to leave; return `['abortsend' => true]` to stop it. `message` is the mail itself, so a hook can attach a file to it. `messagename` is the mailable's class name (`InvoiceCreatedMail`) and `mailable` the full one; `related` is the record the mail is about (`reltype`: invoice, creditNote, service, order, domain, ticket or client) and `relid` its id. All five are null for a mail sent without a mailable |
 | `ShoppingCartValidateCheckout` | cart, clientId, paymentMethod | the customer submits checkout; return a message (or a list) to refuse the order with it |
 | `DailyCronJob` | — | once a day (00:10, scheduler) |
 | `DownloadRequested` | download, clientId, user | a customer asks for a download, after the access check; return `['abort' => 'reason']` to refuse (403) or `['path' => '/absolute/file', 'name' => 'file.zip']` to hand over that file instead |
@@ -129,5 +130,7 @@ A callback returns an HTML string, which is printed as it is; anything else is i
 | `ClientAreaProductDetailsOutput` | service | in a panel on the client's service page |
 | `AdminAreaHeadOutput` | admin | before `</head>` in the admin area |
 | `AdminAreaFooterOutput` | admin | before `</body>` in the admin area |
+| `AdminInvoicesControlsOutput` | invoice, invoiceid, userid | under the invoice on the admin invoice page; `userid` is the client's id |
+| `ClientAreaInvoiceDetailsOutput` | invoice, invoiceid, userid | in a card on the client's invoice page, under the invoice details and above the payment card. Not a WHMCS name: WHMCS has no output hook on this page |
 
 A theme that replaces one of these layouts should call `hook_output()` at the same places, so addons keep working with it.

@@ -6,6 +6,7 @@ use App\Contracts\SyncsDomainData;
 use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\Domain;
+use App\Models\DomainPricing;
 use App\Models\RegistrarSettings;
 use App\Services\DomainRegistrarActions;
 use App\Services\DomainService;
@@ -133,6 +134,19 @@ class DomainController extends Controller
         ]);
 
         return back()->with('success', __('admin.domains.billing_saved'));
+    }
+
+    /**
+     * The staff note on a domain: who asked for what, an agreement about the
+     * renewal. Kept for staff; no customer page prints it.
+     */
+    public function updateNotes(Request $request, Domain $domain)
+    {
+        $validated = $request->validate(['notes' => ['nullable', 'string', 'max:20000']]);
+
+        $domain->update(['notes' => filled($validated['notes'] ?? null) ? $validated['notes'] : null]);
+
+        return back()->with('success', __('admin.domains.notes_saved'));
     }
 
     /**
@@ -329,10 +343,20 @@ class DomainController extends Controller
         }
 
         $transfer = $domain->isTransfer();
+        // A transfer with no code on file is not sent: it is left to be
+        // started by hand, as the order leaves it. Saying "started" for it
+        // told staff the registrar had it.
+        $leftForHand = $transfer
+            && trim((string) $domain->epp_code) === ''
+            && DomainPricing::transferNeedsAuthCode((string) $domain->domain);
         $reason = app(\App\Services\OrderService::class)->retryDomainRegistration($domain);
 
         if ($reason !== null) {
             return back()->with('error', __($transfer ? 'admin.domains.transfer_retry_failed' : 'admin.domains.register_retry_failed', ['reason' => $reason]));
+        }
+
+        if ($leftForHand) {
+            return back()->with('warning', __('admin.domains.transfer_retry_no_code', ['domain' => $domain->domain]));
         }
 
         return back()->with('success', __($transfer ? 'admin.domains.transfer_retried' : 'admin.domains.register_retried', ['domain' => $domain->domain]));

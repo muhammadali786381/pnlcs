@@ -2,17 +2,19 @@
 
 namespace Modules\Servers\CPanel;
 
+use App\Contracts\ModuleConfigProviderInterface;
 use App\Contracts\ModuleManifestInterface;
 use App\Contracts\UsageProvider;
 use App\Models\Server;
 use App\Models\Service;
 use App\Support\Module\ModuleManifest;
 use App\Support\Module\ServerFormProfile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Modules\Servers\AbstractServerModule;
 
-class CPanelModule extends AbstractServerModule implements ModuleManifestInterface, UsageProvider
+class CPanelModule extends AbstractServerModule implements ModuleConfigProviderInterface, ModuleManifestInterface, UsageProvider
 {
     /** @var array<int, array{disk: array<string, array<string, mixed>>, bw: array<string, array<string, mixed>>}> */
     private array $usageCache = [];
@@ -27,7 +29,27 @@ class CPanelModule extends AbstractServerModule implements ModuleManifestInterfa
             hashPlaceholder: 'WHM → Development → Manage API Tokens',
             hint: '<strong>cPanel/WHM:</strong> username is the WHM account (usually <code>root</code>); create the token under <em>WHM → Development → Manage API Tokens</em> and paste it into the API Token field. Port 2087.',
             port: 2087,
-        ), usage: $this);
+        ), usage: $this, clientPanelPort: 2083);
+    }
+
+    /**
+     * The server form's "check the certificate" box.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function configSchema(string $scope): array
+    {
+        return $this->certificateCheckSchema($scope);
+    }
+
+    /**
+     * Credentials stay in the standard server columns.
+     *
+     * @return array<string, mixed>
+     */
+    public function credentialRequirement(): array
+    {
+        return ['kind' => 'none', 'required' => false, 'fields' => []];
     }
 
     /**
@@ -107,9 +129,18 @@ class CPanelModule extends AbstractServerModule implements ModuleManifestInterfa
         ];
     }
 
+    /** How long one reading of a server's accounts answers for, in seconds. */
+    public const USAGE_CACHE_SECONDS = 60;
+
     /**
      * listaccts and showbw once per server per poll, however many accounts it
      * has.
+     *
+     * Both calls list every account on the server. The poller makes them once
+     * a run; a customer's service page asks for one account, and each view
+     * (and each refresh) made both calls again. A reading is therefore kept
+     * for a minute, shared between requests, with only the four figures that
+     * are used. A failed reading is not kept.
      *
      * @return array{disk: array<string, array<string, mixed>>, bw: array<string, array<string, mixed>>}
      */
@@ -118,13 +149,33 @@ class CPanelModule extends AbstractServerModule implements ModuleManifestInterfa
         $id = (int) $server->id;
 
         if (! array_key_exists($id, $this->usageCache)) {
-            $this->usageCache[$id] = [
-                'disk' => $this->indexByUser($this->call($server, 'listaccts')),
-                'bw' => $this->indexByUser($this->call($server, 'showbw')),
-            ];
+            $key = 'cpanel:usage:'.$id;
+            $data = Cache::get($key);
+
+            if (! is_array($data)) {
+                $data = [
+                    'disk' => $this->onlyFields($this->indexByUser($this->call($server, 'listaccts')), ['diskused', 'disklimit']),
+                    'bw' => $this->onlyFields($this->indexByUser($this->call($server, 'showbw')), ['totalbytes', 'limit']),
+                ];
+                if ($data['disk'] !== [] || $data['bw'] !== []) {
+                    Cache::put($key, $data, self::USAGE_CACHE_SECONDS);
+                }
+            }
+
+            $this->usageCache[$id] = $data;
         }
 
         return $this->usageCache[$id];
+    }
+
+    /**
+     * @param  array<string, array<string, mixed>>  $accounts
+     * @param  list<string>  $fields
+     * @return array<string, array<string, mixed>>
+     */
+    private function onlyFields(array $accounts, array $fields): array
+    {
+        return array_map(static fn (array $account): array => array_intersect_key($account, array_flip($fields)), $accounts);
     }
 
     public function getModuleName(): string
@@ -174,7 +225,7 @@ class CPanelModule extends AbstractServerModule implements ModuleManifestInterfa
         $url = $this->baseUrl($server).$function;
 
         $resp = Http::withHeaders(['Authorization' => $this->authHeader($server)])
-            ->withoutVerifying()
+            ->withOptions(['verify' => $this->checksCertificate($server)])
             ->timeout(60)
             ->asForm()
             ->post($url, $params);

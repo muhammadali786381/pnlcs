@@ -32,8 +32,8 @@ The decision that produced this shape is recorded in [ADR 0001](adr/0001-module-
 | `ModuleClientAreaInterface` | `clientAreaPanel` |
 | `ModuleLifecycleInterface` | `install`, `upgrade`, `uninstall` |
 | `ModuleProductPanelInterface` | `productPanel`, `productPanelAppliesTo`, `validateProductPanel`, `saveProductPanel` |
-| `ModuleOptionSourceInterface` | `optionSources(): list<string>` — methods usable as `options_source` |
-| `ModuleServerFormInterface` | `serverFormProfile(): array` — standard server fields a type uses |
+| `ModuleOptionSourceInterface` | deprecated: `optionSources(): list<string>` — the manifest's `optionSources` replaces it |
+| `ModuleServerFormInterface` | deprecated: `serverFormProfile(): array` — the manifest's `ServerFormProfile` replaces it |
 | `ModuleManifestInterface` | `manifest(): ModuleManifest` — one place for the capabilities below |
 | `UsageProvider` | `metrics()` (declaration) and `snapshot(Service)` (reading; poller only) |
 | `ModuleUsageInterface` | deprecated shim: `usageMetrics()` / `usageSnapshot()` |
@@ -73,13 +73,17 @@ separates the declaration (`metrics()`, safe at render time) from the reading
 (`snapshot()`, called by the poller and the live-usage endpoint only), which
 also makes the reading dependency-injectable.
 
-HestiaCP, cPanel, Plesk and DirectAdmin are on the usage provider: they declare disk and
-bandwidth there and the poller writes both the metric rows and the legacy
-`disk_usage`/`bw_usage` columns. HestiaCP and cPanel read one bulk listing per
-server per poll; Plesk and DirectAdmin report per client, so they are one or two calls
-per service.
-A module on the provider is polled through it instead of the legacy
-`usageUpdate()`.
+HestiaCP, cPanel, Plesk, DirectAdmin and Panelica are on the usage provider:
+they declare disk and bandwidth there and the poller writes both the metric
+rows and the legacy `disk_usage`/`bw_usage` columns. HestiaCP and cPanel read
+one bulk listing per server per poll; Plesk, DirectAdmin and Panelica report per
+client, so they are one or two calls per service. Panelica also declares its
+account counters and the live CPU/RAM as metrics. A module on the provider is
+polled through it instead of the legacy `usageUpdate()`.
+
+The live response keeps the legacy `disk`, `bandwidth`, `counts`, `cpu` and
+`ram` keys, derived from the metrics, so pages and clients that read them keep
+working.
 
 To adopt it, a module answers with the capabilities it wants and leaves the
 rest on the legacy contracts:
@@ -94,6 +98,10 @@ rest on the legacy contracts:
   callers of `snapshot()`.
 - **Settings**: point `settingsSchema` at the schema reference; the values
   still live in `ModuleSettings`.
+- **Customer panel port**: set `clientPanelPort` when customers sign in on
+  another port than the one the module talks to (cPanel: 2083 beside WHM's
+  2087). The welcome mail links to it; a module that sets nothing keeps the
+  server's port in that link.
 
 A module can keep the legacy methods while it migrates, so the change can be
 one capability per pull request. The interfaces are removed in 2.0, after the
@@ -103,6 +111,12 @@ The built-in Proxmox, Panelica and HestiaCP modules declare their server-form
 profile on the manifest this way; the core keeps no entry for them. The
 remaining built-ins still use the table in the server form and migrate one at a
 time.
+
+
+The two adapters above are deprecated in 1.x: a module declares the same things
+on the manifest, and the resolver reads the old methods only when the manifest
+does not. They stay in 1.x so existing modules keep working and are removed in
+2.0, after a deprecation window.
 
 The operational contract of each type stays unchanged: `ServerModuleInterface`,
 `GatewayModuleInterface`, `RegistrarModuleInterface`, `SslModuleInterface`,

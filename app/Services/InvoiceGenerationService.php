@@ -31,7 +31,7 @@ class InvoiceGenerationService
      *
      * The run checks for an open invoice before it makes one, but two runs at
      * once can both pass that check and bill the same renewal twice. With a
-     * button in the admin next to the 06:00 schedule and the API, two at once
+     * button in the admin next to the daily schedule and the API, two at once
      * is no longer far-fetched, so every entry point takes the same lock.
      *
      * @return array{generated: int, skipped: int, errors: int, invoice_ids: int[]}|null
@@ -162,6 +162,26 @@ class InvoiceGenerationService
             ->whereDoesntHave('client.invoices', fn ($q) => $q
                 ->whereNotIn('status', InvoiceStatus::settled())
                 ->whereHas('items', fn ($i) => $i->where('type', 'Hosting')->whereColumn('rel_id', 'services.id')))
+            // A cancellation staff made with "do not raise these renewals
+            // again". An ordinary cancellation is still settled() and still
+            // billed again, because voiding a wrong invoice to get a corrected
+            // one is what that does; this is the other meaning of the button,
+            // asked for explicitly at cancel time and recorded on the invoice.
+            //
+            // It holds back the period that invoice covered and no more. Every
+            // renewal line already records the due date it was raised for, so
+            // the match is that date against the one the service stands at now
+            // - not a window in days, which would be wider than a short
+            // billing cycle and would swallow the period after it too. The
+            // service keeps its due date, so when that date moves on - a
+            // payment renews it, staff renew it early or set it by hand - the
+            // line no longer matches and the next invoice is raised as usual.
+            ->whereDoesntHave('client.invoices', fn ($q) => $q
+                ->where('status', InvoiceStatus::Cancelled->value)
+                ->where('rebill_renewals', false)
+                ->whereHas('items', fn ($i) => $i->where('type', 'Hosting')
+                    ->whereColumn('rel_id', 'services.id')
+                    ->whereColumn('due_date', 'services.next_due_date')))
             ->get();
 
         // Addons renew on their own dates, so they are collected separately and
@@ -187,6 +207,14 @@ class InvoiceGenerationService
             ->whereDoesntHave('client.invoices', fn ($q) => $q
                 ->whereNotIn('status', InvoiceStatus::settled())
                 ->whereHas('items', fn ($i) => $i->where('type', 'Domain')->whereColumn('rel_id', 'domains.id')))
+            // Cancelled with "do not raise these renewals again"; see the
+            // service query above.
+            ->whereDoesntHave('client.invoices', fn ($q) => $q
+                ->where('status', InvoiceStatus::Cancelled->value)
+                ->where('rebill_renewals', false)
+                ->whereHas('items', fn ($i) => $i->where('type', 'Domain')
+                    ->whereColumn('rel_id', 'domains.id')
+                    ->whereColumn('due_date', 'domains.next_due_date')))
             // r122-rebill: this period is already paid for. A renewal the
             // registrar refused leaves the dates where they were - which is
             // honest, the domain really has not been renewed - so the domain
@@ -322,7 +350,7 @@ class InvoiceGenerationService
      * renewal due before the next billing day that was not there on the last
      * one (a service ordered since), at the usual lead and no earlier.
      *
-     * With ConsolidatedBillingMonths as well (1-12), the run on the billing
+     * With ConsolidatedBillingMonths as well (1-3), the run on the billing
      * day reaches whole calendar months instead: on 1 February with one
      * month, everything due up to 31 March.
      *
@@ -366,11 +394,13 @@ class InvoiceGenerationService
     /**
      * ConsolidatedBillingMonths: how many calendar months past the current
      * one the billing day reaches. 0 keeps the day count (the next billing
-     * day plus InvoiceDaysBeforeDue).
+     * day plus InvoiceDaysBeforeDue). Up to 3, which is what the settings
+     * form offers and the guide describes; the check on saving and this
+     * limit used to allow 12, a value the form could neither show nor keep.
      */
     public static function billingMonthsAhead(): int
     {
-        return max(0, min(12, (int) \App\Models\Setting::get('ConsolidatedBillingMonths', 0)));
+        return max(0, min(3, (int) \App\Models\Setting::get('ConsolidatedBillingMonths', 0)));
     }
 
     /**

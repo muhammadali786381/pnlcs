@@ -20,7 +20,9 @@ class TicketOpenedMail extends Mailable implements ShouldQueue
     public function __construct(
         public Ticket $ticket,
         public bool $isAdmin = false,
-        public bool $byStaff = false
+        public bool $byStaff = false,
+        // A member of staff's own copy: see ApplyEmailTemplate.
+        public bool $toStaff = false
     ) {
         $this->localizeTo($this->ticket);
     }
@@ -37,9 +39,12 @@ class TicketOpenedMail extends Mailable implements ShouldQueue
         // rest is the customer's own words. A localized "Ticket Opened -
         // #123456" loses both: the importer cannot find the ticket, so the
         // reply opens a new one, and the inbox gives no hint what it is about.
-        return new Envelope(subject: $this->repeatsWhatWasWritten()
-            ? "[Ticket #{$tid}] {$title}"
-            : "[Ticket #{$tid}] ".company_name());
+        return new Envelope(
+            from: $this->ticket->department?->sender(),
+            subject: $this->repeatsWhatWasWritten()
+                ? "[Ticket #{$tid}] {$title}"
+                : "[Ticket #{$tid}] ".company_name(),
+        );
     }
 
     /**
@@ -64,6 +69,8 @@ class TicketOpenedMail extends Mailable implements ShouldQueue
                 'ticket' => $this->ticket,
                 'isAdmin' => $this->isAdmin,
                 'byStaff' => $this->byStaff,
+                // The customer can answer this mail when the department reads its mailbox.
+                'replyAbove' => ! $this->isAdmin && (bool) $this->ticket->department?->import_active,
                 'companyName' => company_name(),
                 'repeatsContent' => $this->repeatsWhatWasWritten(),
             ],

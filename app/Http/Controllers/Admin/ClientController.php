@@ -51,7 +51,12 @@ class ClientController extends Controller
             $query->where('group_id', $request->group_id);
         }
         $sorting = ListSorting::for($request, 'clients', [
-            'name' => ListSorting::byClientName('clients.id'),
+            // This list sorts on its own columns. byClientName() correlates a
+            // *foreign* key, so 'clients.id' compared the subquery's table to
+            // itself: always true, one row, the same value for every client -
+            // a constant sort key, leaving the order untouched in either
+            // direction.
+            'name' => fn ($q, $dir) => $q->orderBy('first_name', $dir)->orderBy('last_name', $dir),
             'company' => 'clients.company_name',
             'status' => 'clients.status',
             'created' => 'clients.created_at',
@@ -258,7 +263,7 @@ class ClientController extends Controller
 
         switch ($tab) {
             case 'services':
-                $data['services'] = $client->services()->with('product')->orderBy('id', 'desc')->paginate(15);
+                $data['services'] = $client->services()->with(['product', 'addons' => fn ($a) => $a->where('status', 'active')])->orderBy('id', 'desc')->paginate(15);
                 // For the "add existing service" form (used when migrating a
                 // customer in by hand): only real, sellable products and the
                 // servers an operator can place them on.

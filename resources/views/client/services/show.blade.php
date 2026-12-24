@@ -76,9 +76,11 @@
     $panelModule = $service->server_id ? app(\App\Services\ProvisioningService::class)->resolveModule($service) : null;
     $canPanelLogin = $isPanelica || ($panelModule && method_exists($panelModule, 'ssoLogin'));
     // The usage strip, for every module that reports live usage (Panelica,
-    // HestiaCP, aaPanel), not only Panelica.
-    $hasLiveUsage = $panelModule && (method_exists($panelModule, 'liveUsage') || $panelModule instanceof \App\Contracts\ModuleUsageInterface);
-    $usesModuleMetrics = $panelModule instanceof \App\Contracts\ModuleUsageInterface;
+    // HestiaCP, aaPanel), not only Panelica. A module that declares its
+    // metrics, on its manifest or through the legacy interface, gets the
+    // declared tiles: that is what the usage endpoint answers with for it.
+    $usesModuleMetrics = $panelModule && app(\App\Services\Module\ModuleUsage::class)->provider($panelModule) !== null;
+    $hasLiveUsage = $panelModule && (method_exists($panelModule, 'liveUsage') || $usesModuleMetrics);
     $usagePreview = $usesModuleMetrics ? app(\App\Services\Module\ModuleUsage::class)->metrics($panelModule) : [];
     $capacityPreview = array_values(array_filter($usagePreview, fn (array $m): bool => $m['unit'] === 'bytes'));
     $counterPreview = array_values(array_filter($usagePreview, fn (array $m): bool => $m['unit'] !== 'bytes'));
@@ -242,6 +244,10 @@
                 @endif
             </span></li>
             <li><span class="k">{{ __('client.services.amount') }}</span><span class="v">{{ display_money_fmt($service->amount) }} / {{ cycle_label($service->billing_cycle) }}</span></li>
+            {{-- The amount above is the package alone; its active add-ons renew with it. --}}
+            @if($service->recurringTotalWithAddons() > (float) $service->amount + 0.009)
+            <li><span class="k">{{ __('client.services.total_with_addons') }}</span><span class="v">{{ display_money_fmt($service->recurringTotalWithAddons()) }} / {{ cycle_label($service->billing_cycle) }}</span></li>
+            @endif
             <li><span class="k">{{ __('client.services.next_due_date') }}</span><span class="v">{{ $service->next_due_date?->format(date_fmt()) ?? '—' }}
                 @if($canRenewEarly ?? false)
                 <form method="POST" action="{{ route('client.services.renew', $service) }}" style="display:inline;margin-left:8px;">@csrf

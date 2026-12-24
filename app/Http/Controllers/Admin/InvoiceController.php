@@ -181,7 +181,7 @@ class InvoiceController extends Controller
      * Charge the customer's stored card for this invoice, now.
      *
      * Through AutoChargeService::chargeNow, so through the same claim as the
-     * scheduled run: pressing the button twice, or while the 06:45 run has the
+     * scheduled run: pressing the button twice, or while that run has the
      * invoice, charges once.
      */
     public function chargeNow(Invoice $invoice, AutoChargeService $charger): RedirectResponse
@@ -423,6 +423,11 @@ class InvoiceController extends Controller
     public function sendReminder(Invoice $invoice): RedirectResponse
     {
         abort_if(! $invoice->client?->billingEmail(), 422, 'Client has no email address.');
+        // A draft has no number and is not owed yet. The page offers no
+        // button for it; the address answered all the same.
+        if ($invoice->status === InvoiceStatus::Draft->value) {
+            return back()->with('error', __('admin.invoices.draft_not_sent'));
+        }
 
         $daysOffset = $invoice->due_date
             ? (int) now()->startOfDay()->diffInDays($invoice->due_date->startOfDay(), false)
@@ -450,7 +455,7 @@ class InvoiceController extends Controller
      */
     public function create(Request $request): View
     {
-        $clients = Client::orderBy('first_name')->get();
+        $clients = Client::forAdminSelect()->get();
         // r139-gateways: this box picks the gateway the invoice is paid
         // through, and it was filled from the payment_methods table - every
         // customer's stored method, unscoped, labelled with that customer's own
@@ -473,7 +478,8 @@ class InvoiceController extends Controller
         // Cheapest sold cycle stands in for the product's money value, so the
         // builder can pre-fill the amount when a product is picked.
         $products = Product::active()->with('pricing')->get()->map(function (Product $p) {
-            $cycles = $p->pricedCycles();
+            // Nothing to pre-fill where the price is the options chosen.
+            $cycles = array_filter($p->pricedCycles(), fn (float $price) => $price > 0 || ! $p->pricedByOptions());
 
             return [
                 'name' => $p->name,
@@ -702,7 +708,7 @@ class InvoiceController extends Controller
     /**
      * Run the due-invoice billing now (#562), for every client or for one.
      *
-     * This is the run the scheduler starts at 06:00 and the API's geninvoices
+     * This is the run the scheduler starts once a day and the API's geninvoices
      * starts, nothing else: the same window, the same guards against billing a
      * renewal twice, the same split into invoices. Staff no longer need a
      * cron line or an API call to bill a renewal that should go out today.
@@ -859,16 +865,23 @@ class InvoiceController extends Controller
 
     /**
      * Cancel an invoice.
+     *
+     * stop_rebill comes from the "Cancel, Do Not Raise Again" button: without
+     * it the renewal is raised again as it always has been, which is what
+     * voiding a wrong invoice relies on.
      */
-    public function cancel(Invoice $invoice): RedirectResponse
+    public function cancel(Request $request, Invoice $invoice): RedirectResponse
     {
         if (strtolower((string) $invoice->status) === InvoiceStatus::Paid->value) {
             return back()->with('error', __('messages.error.paid_invoices_cannot_be_cancelled'));
         }
 
-        $this->invoiceService->cancelInvoice($invoice);
+        $invoice = $this->invoiceService->cancelInvoice($invoice, $request->boolean('stop_rebill'));
 
-        return back()->with('success', __('admin.messages.invoice_cancelled', ['num' => $invoice->invoice_num]));
+        return back()->with('success', __(
+            $invoice->rebill_renewals ? 'admin.messages.invoice_cancelled' : 'admin.messages.invoice_cancelled_no_rebill',
+            ['num' => $invoice->invoice_num]
+        ));
     }
 
     /**

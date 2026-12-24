@@ -15,6 +15,8 @@ use App\Models\InvoiceItem;
 use App\Models\Setting;
 use App\Models\TaxRule;
 use App\Models\Transaction;
+use Carbon\Carbon;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -61,11 +63,11 @@ class InvoiceService
      * payment_terms_end_of_month on the client) has them used instead; each
      * left empty falls back to the general setting.
      */
-    public static function defaultDueDate(?\Carbon\CarbonInterface $issued = null, ?Client $client = null): string
+    public static function defaultDueDate(?CarbonInterface $issued = null, ?Client $client = null): string
     {
         $days = $client->payment_terms_days ?? (int) Setting::get('InvoiceDueDays', 14);
         $endOfMonth = $client->payment_terms_end_of_month ?? (bool) (int) Setting::get('InvoiceDueEndOfMonth', 0);
-        $due = \Carbon\Carbon::parse($issued ?? now())->startOfDay()->addDays(max(0, (int) $days));
+        $due = Carbon::parse($issued ?? now())->startOfDay()->addDays(max(0, (int) $days));
 
         if ($endOfMonth) {
             $due = $due->endOfMonth()->startOfDay();
@@ -117,7 +119,7 @@ class InvoiceService
                     ? null
                     : $this->generateInvoiceNumber($options['type'] ?? $this->defaultType())),
                 'date' => $options['date'] ?? now()->toDateString(),
-                'due_date' => $options['due_date'] ?? self::defaultDueDate(isset($options['date']) ? \Carbon\Carbon::parse($options['date']) : null, $client),
+                'due_date' => $options['due_date'] ?? self::defaultDueDate(isset($options['date']) ? Carbon::parse($options['date']) : null, $client),
                 'status' => $status,
                 'type' => $options['type'] ?? $this->defaultType(),
                 'source_invoice_id' => $options['source_invoice_id'] ?? null,
@@ -254,7 +256,7 @@ class InvoiceService
     private function sellerSnapshot(): array
     {
         $company = app(InvoicePdfService::class)->companyDetails();
-        $module = new BankTransferModule();
+        $module = new BankTransferModule;
 
         return Invoice::sellerSnapshotFrom(
             $company,
@@ -658,13 +660,24 @@ class InvoiceService
             return 1 + (int) Invoice::where('type', $type)->max('id');
         }
 
-        // {num} last: the series continues across format changes, reading
-        // the highest trailing number already issued wherever it hangs.
-        // Non-numeric rows (the add-funds numbers place random characters
-        // there) simply contribute nothing because they do not end in a
-        // run of digits. The series only grows, so nothing is ever
-        // issued twice.
-        if (substr((string) $format, -5) === '{num}') {
+        // The text in front of {num}, as it is written on an issued number:
+        // a date placeholder there stands for digits, not for its own name.
+        $prefix = $this->renderDatePlaceholders(substr((string) $format, 0, $pos));
+
+        // {num} last, and nothing numeric in front of it: the series continues
+        // across format changes, reading the highest trailing number already
+        // issued wherever it hangs. Non-numeric rows (the add-funds numbers
+        // place random characters there) simply contribute nothing because
+        // they do not end in a run of digits. The series only grows, so
+        // nothing is ever issued twice.
+        //
+        // With digits immediately in front of {num} - "SD-20261{num:3}", or
+        // "{year}{num}" - the trailing run of digits is the literal part and
+        // the sequence together, so reading it counted the format itself as
+        // part of the series: 10 became 202610010 and the next number came
+        // out as SD-20261202610011 (#680). Those count by the prefix, the way
+        // a {num} in the middle always has.
+        if (substr((string) $format, -5) === '{num}' && ! preg_match('/\d$/', $prefix)) {
             $query = Invoice::where('type', $type)
                 ->where('invoice_num', 'regexp', '[0-9]$')
                 ->selectRaw('MAX(CAST(REGEXP_REPLACE(invoice_num, "^.*[^0-9]", "") AS UNSIGNED)) as seq');
@@ -678,19 +691,58 @@ class InvoiceService
             return 1 + (int) $query->value('seq');
         }
 
-        // {num} in the middle: fall back to the static prefix before it,
-        // which is where the digits actually sit on issued numbers.
-        $prefix = substr((string) $format, 0, $pos);
+        // Counting by the prefix: the numbers that start with the same text,
+        // read from where the sequence begins.
         if ($prefix === '') {
-            return 1 + (int) Invoice::where('type', $type)->max('id');
+            return $this->nextLeadingSequence(substr((string) $format, $pos + strlen('{num}')), $type);
         }
 
         $like = addcslashes($prefix, '%_').'%';
 
-        return 1 + (int) Invoice::where('type', $type)
+        $query = Invoice::where('type', $type)
             ->where('invoice_num', 'like', $like)
-            ->selectRaw('MAX(CAST(SUBSTRING(invoice_num, ?) AS UNSIGNED)) as seq', [strlen($prefix) + 1])
-            ->value('seq');
+            ->selectRaw('MAX(CAST(SUBSTRING(invoice_num, ?) AS UNSIGNED)) as seq', [strlen($prefix) + 1]);
+
+        if (Setting::get('InvoiceNumberYearlyReset', '0') === '1') {
+            $query->whereYear('date', now()->year);
+        }
+
+        return 1 + (int) $query->value('seq');
+    }
+
+    /**
+     * The next number of a series written number first ("{num:1}/{year}":
+     * 1/2026, 2/2026). There is no prefix to count by, so the numbers that
+     * end in the text behind {num} are read for the digits in front of it;
+     * a number with anything else there belongs to another series.
+     */
+    private function nextLeadingSequence(string $after, string $type): int
+    {
+        $suffix = $this->renderDatePlaceholders($after);
+        $length = mb_strlen($suffix);
+
+        $query = Invoice::where('type', $type)
+            ->where('invoice_num', 'like', '%'.addcslashes($suffix, '%_\\'))
+            ->whereRaw('LEFT(invoice_num, CHAR_LENGTH(invoice_num) - ?) REGEXP ?', [$length, '^[0-9]+$'])
+            ->selectRaw('MAX(CAST(LEFT(invoice_num, CHAR_LENGTH(invoice_num) - ?) AS UNSIGNED)) as seq', [$length]);
+
+        if (Setting::get('InvoiceNumberYearlyReset', '0') === '1') {
+            $query->whereYear('date', now()->year);
+        }
+
+        return 1 + (int) $query->value('seq');
+    }
+
+    /** A number format's date placeholders, written out as they are on an issued number. */
+    private function renderDatePlaceholders(string $format): string
+    {
+        $now = now();
+
+        return str_replace(
+            ['{year}', '{yy}', '{month}', '{day}'],
+            [$now->format('Y'), $now->format('y'), $now->format('m'), $now->format('d')],
+            $format,
+        );
     }
 
     /**
@@ -698,13 +750,7 @@ class InvoiceService
      */
     public function renderInvoiceNumber(string $format, int $sequence): string
     {
-        $now = now();
-
-        $format = str_replace(
-            ['{year}', '{yy}', '{month}', '{day}'],
-            [$now->format('Y'), $now->format('y'), $now->format('m'), $now->format('d')],
-            $format
-        );
+        $format = $this->renderDatePlaceholders($format);
 
         // The width only pads: a series that has outgrown it is written in
         // full, so a number is never cut short into one already issued.
@@ -876,14 +922,38 @@ class InvoiceService
         }
     }
 
-    public function cancelInvoice(Invoice $invoice): Invoice
+    /**
+     * Cancel an invoice, and record whether its renewals may be raised again.
+     *
+     * $stopRebill false, the default, is the behaviour as it has always been:
+     * the generator treats the cancelled invoice as settled and raises the
+     * renewal again, which is what staff voiding a wrong invoice are relying
+     * on. True says the customer should never have been sent it - the renewal
+     * is held back for the period this invoice covered, and no further. On an
+     * invoice without a renewal there is nothing to hold back, and nothing is
+     * recorded.
+     */
+    public function cancelInvoice(Invoice $invoice, bool $stopRebill = false): Invoice
     {
         $status = strtolower((string) $invoice->status);
 
-        // A paid invoice is refunded, not cancelled; an already cancelled one
-        // must not hand its money over a second time.
-        if (in_array($status, [InvoiceStatus::Paid->value, InvoiceStatus::Cancelled->value], true)) {
+        // A paid invoice is refunded, not cancelled.
+        if ($status === InvoiceStatus::Paid->value) {
             return $invoice;
+        }
+
+        // An already cancelled one must not hand its money over a second time -
+        // but staff who come back and say the renewal is not to be raised again
+        // are answering a question the first cancellation never asked them, and
+        // dropping that on the floor told them it had been recorded when it had
+        // not. Record it, hand nothing back, and raise no second event.
+        if ($status === InvoiceStatus::Cancelled->value) {
+            if ($stopRebill && $invoice->rebill_renewals !== false && $invoice->billsRenewals()) {
+                $invoice->rebill_renewals = false;
+                $invoice->save();
+            }
+
+            return $invoice->fresh();
         }
 
         app(PaymentService::class)->returnPaymentsToCredit(
@@ -897,7 +967,12 @@ class InvoiceService
         // invoice it was taken for was voided, and nothing gave it back.
         $this->returnAppliedCredit($invoice);
 
-        $invoice->update(['status' => InvoiceStatus::Cancelled->value]);
+        // Set rather than mass-assigned: rebill_renewals is deliberately absent
+        // from the model's $fillable, because it means nothing except on a
+        // cancelled invoice. This method is the only thing that writes it.
+        $invoice->rebill_renewals = ! ($stopRebill && $invoice->billsRenewals());
+        $invoice->status = InvoiceStatus::Cancelled->value;
+        $invoice->save();
         // Admin, bulk action and API all cancel through here.
         event(new InvoiceCancelled($invoice->fresh()));
 

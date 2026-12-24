@@ -72,7 +72,7 @@ their sales on it.
   Tpay and bank transfer
 - Domain registrars: Enom, Namecheap, ResellerClub, OpenProvider,
   DomainNameAPI, HRD and OVH
-- Multi-language UI (30 locales, admin-editable translations)
+- Multi-language UI (31 locales, admin-editable translations)
 
 Bug reports, typos and translation improvements are always welcome. We read
 every issue; reproduction steps or a patch help us move fast.
@@ -112,7 +112,7 @@ provision on **cPanel, Plesk, DirectAdmin, HestiaCP, aaPanel, Proxmox, and Vultr
 right alongside your Panelica servers. Mix and match panels in a single install;
 Panelica is simply where PNLCS feels most at home.
 
-👉 **Learn more at [panelica.com](https://panelica.com)**
+**Learn more at [panelica.com](https://panelica.com)**
 
 ---
 
@@ -124,7 +124,7 @@ Panelica is simply where PNLCS feels most at home.
 *Admin dashboard with revenue, orders, and ticket overview*
 
 ![Language Manager](docs/screenshots/admin-languages.png)
-*Built-in translation editor — 30 locales, over 8,000 translation keys, AI-assisted bulk translate*
+*Built-in translation editor — 31 locales, over 8,000 translation keys, AI-assisted bulk translate*
 
 ![Appearance & Themes](docs/screenshots/admin-appearance.png)
 *WordPress-style theme system with 16 built-in themes, logo/favicon upload, dark mode toggle, and homepage builder*
@@ -182,7 +182,7 @@ marked before it is chosen, not after it fails*
 
 ## Hosting Billing Features
 
-### 💼 Client Portal
+### Client Portal
 
 - **Shop & checkout** — browse plans, configure service, apply coupons, pay
 - **Service management** — upgrade, downgrade, cancel, auto-renew toggle
@@ -201,7 +201,7 @@ marked before it is chosen, not after it fails*
 - **Hosting management** — files, mailboxes, databases, FTP, subdomains,
   cron, DNS and backups, without leaving billing ([details below](#hosting-management-from-inside-billing))
 
-### 🛡️ Admin Panel
+### Admin Panel
 
 - **Dashboard** — revenue, new signups, pending orders, open tickets at a glance
 - **Client management** — profiles, impersonation, notes, billing summary
@@ -213,9 +213,9 @@ marked before it is chosen, not after it fails*
 - **Calendar** — events, reminders, scheduled tasks
 - **Quotes & projects** — WHMCS-style pre-sales flow
 
-### 🌐 Internationalization
+### Internationalization
 
-- **30 locales**, English active by default
+- **31 locales**, English active by default
 - **Complete in English, Turkish, German, Polish and Simplified Chinese**;
   the other languages are community translations and show English for any
   text they do not have yet
@@ -224,7 +224,7 @@ marked before it is chosen, not after it fails*
 - **Export / import** JSON per locale — see the
   [translation guide](docs/developer/translations.md) to contribute a language
 
-### 🎨 Theme System
+### Theme System
 
 - **16 built-in themes** — colour presets on the shared layout (Arctic,
   Aurora, Coral, Ember, Flavor, Forest, Midnight, Mint, Neon, Ocean, Panelica,
@@ -235,7 +235,7 @@ marked before it is chosen, not after it fails*
 - **Per-site white-label** options (logo, favicon, footer copyright)
 - **Dark mode** toggle per theme
 
-### 🔐 Security & Access Control
+### Security & Access Control
 
 - **RBAC** with over 45 fine-grained permissions
 - **2FA (TOTP)** for both admin and client portals
@@ -245,7 +245,7 @@ marked before it is chosen, not after it fails*
 - **Activity log** — every admin action recorded
 - **Banned IPs & emails** at the application level
 
-### 💳 Billing & Automation
+### Billing & Automation
 
 - **Recurring billing** — monthly, quarterly, semi-annually, annually, biennially, triennially
 - **Auto-suspend** unpaid services after configurable grace period
@@ -256,16 +256,17 @@ marked before it is chosen, not after it fails*
 - **Auto-renew** services and domains with billing integration
 - **Unified payment engine** — one path for gateways, manual and credit, with partial-payment and overpayment-to-credit handling
 - **Reliable provisioning** — a service only activates after the server module succeeds; failures are queued and retried automatically with admin alerts
-- **Refunds** — reverse a payment via the gateway API (or offline), full or partial
+- **Refunds** — reverse a payment via the gateway API (or offline), full or partial; a refund or lost dispute made at the gateway is recorded back onto the invoice through the webhook
+- **Merge invoices** — several open invoices of one customer into one, refusing anything that already carries money, a charge in flight or mixed currency and tax
 - **Exchange-rate auto-update**, **automated database backups**, and **log retention** on a schedule
 
-### ⚙️ Developer Features
+### Developer Features
 
 - **REST API** with API-key auth for external integrations
 - **Webhooks** — inbound (gateway callbacks) and outbound (events)
 - **Queue workers** for email and background jobs
 - **Scheduled commands** — invoice generation, reminders, polling
-- **Hook system** — WHMCS-compatible `add_hook()` / `run_hook()` with 20+ hook points; a failing hook can never break billing or provisioning
+- **Hook system** — WHMCS-compatible `add_hook()` / `run_hook()` with over 60 hook points, output hooks among them; a failing hook can never break billing or provisioning
 - **Email piping** — inbound IMAP/POP3 mailboxes turn emails into tickets and replies
 - **Modular architecture** — add server / gateway / registrar modules
   without touching core
@@ -344,7 +345,7 @@ size at checkout; when the invoice is paid, the server is cloned from a
 template, sized, given an address and started; the customer then runs it
 from the billing portal.
 
-📖 **Full step-by-step guide:** [docs.pnlcs.com → Sell VPS on Proxmox VE](https://docs.pnlcs.com/guides/sell-vps-on-proxmox/)
+**Full step-by-step guide:** [docs.pnlcs.com → Sell VPS on Proxmox VE](https://docs.pnlcs.com/guides/sell-vps-on-proxmox/)
 
 ![VPS control panel](docs/screenshots/client-vps.png)
 *The customer's virtual server: power (with reset), live CPU, memory, disk
@@ -514,9 +515,9 @@ that is interrupted rolls itself back):
 docker exec pnlcs /usr/local/bin/update.sh
 ```
 
-📦 **Full image documentation, environment variables, screenshots, and
+**Full image documentation, environment variables, screenshots, and
 production deployment notes:**
-👉 https://hub.docker.com/r/panelica/pnlcs-runtime
+https://hub.docker.com/r/panelica/pnlcs-runtime
 
 ---
 
@@ -556,9 +557,9 @@ servers:
 
 | Operating system | PHP | Database | Result |
 |---|---|---|---|
-| Ubuntu 24.04.5 LTS | 8.4.25 (ondrej PPA) | MySQL 8.0.46 | ✅ installed, wizard completed, scheduler and update tested |
-| Debian 13 (trixie) | 8.4.24 (Debian) | MariaDB 11.8.6 | ✅ installed, wizard completed, scheduler and update tested |
-| AlmaLinux 9.8 | 8.4.26 (Remi) | MySQL 8.0.46 (AppStream) | ✅ installed with SELinux enforcing (0 denials), wizard completed, scheduler and update tested |
+| Ubuntu 24.04.5 LTS | 8.4.25 (ondrej PPA) | MySQL 8.0.46 | installed, wizard completed, scheduler and update tested |
+| Debian 13 (trixie) | 8.4.24 (Debian) | MariaDB 11.8.6 | installed, wizard completed, scheduler and update tested |
+| AlmaLinux 9.8 | 8.4.26 (Remi) | MySQL 8.0.46 (AppStream) | installed with SELinux enforcing (0 denials), wizard completed, scheduler and update tested |
 
 Rocky Linux 9 uses the same commands as AlmaLinux 9.
 
@@ -798,7 +799,7 @@ output shows.
 
 The wizard's seeding provides everything an installation starts with: four
 starter currencies (USD, EUR, GBP, TRY), ticket departments and statuses,
-33 email templates, 30 languages, the full translation set, the knowledge
+39 email templates, 31 languages, the full translation set, the knowledge
 base, and default homepage sections.
 
 *Headless installs only:* if you are scripting an installation with no
@@ -1016,7 +1017,9 @@ exact shape our own production installs use:
    `cd ~/example.com && git clone https://github.com/Panelica/pnlcs.git pnlcs`
 4. `composer install`, `.env`, `key:generate`, `migrate --force` as in steps
    2-6, using the panel's PHP 8.4 binary (on Panelica: `php84`). If MySQL
-   listens on a socket, add `DB_SOCKET=` with the panel's socket path.
+   listens on a socket, add `DB_SOCKET=` with the panel's socket path. If
+   `migrate` stops with `Specified key was too long` (error 1071), the server
+   creates MyISAM tables: add `DB_ENGINE=InnoDB`.
 5. Build the assets with the panel's Node (on Panelica, install one under
    Node.js Versions and use its `npm`).
 6. Point the webroot at `pnlcs/public` with a same-owner symlink:
@@ -1098,7 +1101,7 @@ older than 1.3 up to date by hand are covered in
 
 ## First Steps After Installation
 
-> 📖 **New to hosting billing?** The full
+> **New to hosting billing?** The full
 > **[user guide](https://docs.pnlcs.com/)** walks you through every
 > concept and task in plain language — start with
 > **[Your First Sale](https://docs.pnlcs.com/getting-started/your-first-sale/)**
@@ -1225,7 +1228,7 @@ Mollie, Tpay, bank transfer), and connect domain registrars (Enom, Namecheap,
 ResellerClub, OpenProvider, HRD, DomainNameAPI, OVH) — and add your own modules without touching
 core code (see [Writing your own module](#writing-your-own-module)).
 
-> 💡 **Choosing a panel to sell on?** The **[Panelica](https://panelica.com)**
+> **Choosing a panel to sell on?** The **[Panelica](https://panelica.com)**
 > server module provisions instantly. Panelica is a
 > modern **cPanel / Plesk alternative** with built-in per-user isolation (no
 > CloudLinux) and universal migration from cPanel, Plesk, DirectAdmin, and
@@ -1455,8 +1458,9 @@ than opening a public GitHub issue; see [SECURITY.md](SECURITY.md).
 ## Backups
 
 PNLCS backs up its database automatically. The scheduled task
-`pnlcs:db-backup` runs **daily at 04:30** (through the cron runner from
-installation step 13), dumps the database to a gzip file and rotates old ones.
+`pnlcs:db-backup` runs **ninety minutes before the daily billing run**, 04:30
+by default (through the cron runner from installation step 13), dumps the
+database to a gzip file and rotates old ones.
 
 - **Where:** `storage/app/backups/db/pnlcs-YYYYMMDD-His.sql.gz`
 - **Retention:** the last **7** backups are kept (setting `db_backup_retention`)
@@ -1674,17 +1678,17 @@ Please keep in mind:
 
 Need help, have an idea, or want to show what you built?
 
-- 💬 **[PNLCS Community](https://community.pnlcs.com/)** — the place to start:
+- **[PNLCS Community](https://community.pnlcs.com/)** — the place to start:
   - [Help](https://community.pnlcs.com/c/help) — installation, configuration and "how do I…" questions, with solved answers marked
   - [Feature requests](https://community.pnlcs.com/c/feature-requests) — post ideas and vote on them; the team posts its plans in the [Roadmap](https://community.pnlcs.com/c/roadmap)
   - [Modules & themes](https://community.pnlcs.com/c/modules-themes) and [Developers](https://community.pnlcs.com/c/developers) — building on PNLCS
   - [Show & tell](https://community.pnlcs.com/c/show-and-tell) — your shop on PNLCS
   - [Announcements](https://community.pnlcs.com/c/announcements) — releases and news from the team
-- 📖 **Documentation** — [docs.pnlcs.com](https://docs.pnlcs.com/), starting with the [installation guide](https://docs.pnlcs.com/install/)
-- 🐛 **Bug reports** — [GitHub Issues](https://github.com/Panelica/pnlcs/issues), with steps to reproduce
-- 🌐 **Website** — [pnlcs.com](https://pnlcs.com/)
-- 📧 **Email** — [info@pnlcs.com](mailto:info@pnlcs.com)
-- 🔒 **Security disclosures** — [security@pnlcs.com](mailto:security@pnlcs.com) *(please do not open public issues for security)*
+- **Documentation** — [docs.pnlcs.com](https://docs.pnlcs.com/), starting with the [installation guide](https://docs.pnlcs.com/install/)
+- **Bug reports** — [GitHub Issues](https://github.com/Panelica/pnlcs/issues), with steps to reproduce
+- **Website** — [pnlcs.com](https://pnlcs.com/)
+- **Email** — [info@pnlcs.com](mailto:info@pnlcs.com)
+- **Security disclosures** — [security@pnlcs.com](mailto:security@pnlcs.com) *(please do not open public issues for security)*
 
 Questions get the fastest answer on the community, where other PNLCS users
 can help as well as the team. The PNLCS team is small, so your patience
@@ -1703,10 +1707,11 @@ with email is appreciated.
 
 ### Translators
 
-PNLCS ships in 30 languages, and most of them are completed by the people who
+PNLCS ships in 31 languages, and most of them are completed by the people who
 use them. Everyone whose translation is merged is listed here, by language,
 for good. To join them, see [Translations](docs/developer/translations.md).
 
+- **Bulgarian**: [@dnshouse](https://github.com/dnshouse)
 - **Chinese (Simplified)**: [@Harry326485](https://github.com/Harry326485)
 - **German**: Dirk Mehmke; Dejan Wolf (WHOST, Austria)
 - **Italian**: [@vvezzola](https://github.com/vvezzola)

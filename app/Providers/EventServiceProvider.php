@@ -16,6 +16,7 @@ use App\Listeners\ApplyEmailTemplate;
 use App\Listeners\BrandEmailSubject;
 use App\Listeners\ApplyUpgradeListener;
 use App\Listeners\FulfillAddonsOnPaymentListener;
+use App\Listeners\ActivateClientOnServiceActivatedListener;
 use App\Listeners\FulfillAddonsOnServiceActivatedListener;
 use App\Listeners\AutoAcceptOrderListener;
 use App\Listeners\AddPlainTextPart;
@@ -50,6 +51,9 @@ class EventServiceProvider extends ServiceProvider
             // Made from the body before the template rewrote it, the customer
             // would get one message in HTML and a different one in text.
             AddPlainTextPart::class,
+            // AFTER the template: the id carries the domain of the From
+            // address, and a template can set that address.
+            \App\Listeners\SetTicketMailMessageId::class,
             // Last: addons see the message exactly as it will be sent.
             \App\Listeners\RunEmailPreSendHook::class,
         ],
@@ -87,6 +91,7 @@ class EventServiceProvider extends ServiceProvider
         ServiceActivated::class => [
             [SendNotificationListener::class, 'handleServiceActivated'],
             [FulfillAddonsOnServiceActivatedListener::class, 'handle'],
+            [ActivateClientOnServiceActivatedListener::class, 'handle'],
             LogActivityListener::class,
         ],
         ServiceSuspended::class => [

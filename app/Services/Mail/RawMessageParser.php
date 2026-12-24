@@ -17,8 +17,11 @@ class RawMessageParser
      *   from_email: string,
      *   from_name: string,
      *   message_id: ?string,
+     *   in_reply_to: ?string,
+     *   references: ?string,
      *   auto_submitted: bool,
      *   body_text: string,
+     *   body_html: string,
      *   attachments: array<int, array{filename: string, mime: string, content: string}>
      * }
      */
@@ -32,7 +35,7 @@ class RawMessageParser
         $parts = [];
         $this->walkPart($headers, $body, $parts);
 
-        $bodyText = $this->pickBodyText($parts);
+        [$bodyText, $bodyHtml] = $this->pickBody($parts);
         $attachments = array_values(array_filter($parts, fn ($p) => $p['is_attachment']));
 
         return [
@@ -40,8 +43,14 @@ class RawMessageParser
             'from_email'     => strtolower($fromEmail),
             'from_name'      => $fromName,
             'message_id'     => isset($headers['message-id']) ? trim($headers['message-id'], " \t<>") : null,
+            // As sent: both can hold several ids, each in its own brackets.
+            'in_reply_to'    => $headers['in-reply-to'] ?? null,
+            'references'     => $headers['references'] ?? null,
             'auto_submitted' => $this->isAutoSubmitted($headers),
             'body_text'      => trim($bodyText),
+            // The HTML part the text was read from, when the mail had no
+            // plain part: what still tells a quote from the new text (#627).
+            'body_html'      => $bodyHtml,
             'attachments'    => array_map(fn ($p) => [
                 'filename' => $p['filename'],
                 'mime'     => $p['mime'],
@@ -231,21 +240,29 @@ class RawMessageParser
         return $converted !== false ? $converted : $content;
     }
 
-    private function pickBodyText(array $parts): string
+    /** An HTML body as the text the import stores. */
+    public function htmlToText(string $html): string
+    {
+        $html = preg_replace('#<(style|script)\b[^>]*>.*?</\1>#si', '', $html);
+        $html = preg_replace('#<br\s*/?>|</p>|</div>#i', "\n", $html);
+
+        return html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    }
+
+    /** @return array{0: string, 1: string} the text, and the HTML it was read from ('' for a plain part) */
+    private function pickBody(array $parts): array
     {
         foreach ($parts as $part) {
             if (!$part['is_attachment'] && $part['mime'] === 'text/plain' && trim($part['content']) !== '') {
-                return $part['content'];
+                return [$part['content'], ''];
             }
         }
         foreach ($parts as $part) {
             if (!$part['is_attachment'] && $part['mime'] === 'text/html' && trim($part['content']) !== '') {
-                $html = preg_replace('#<(style|script)\b[^>]*>.*?</\1>#si', '', $part['content']);
-                $html = preg_replace('#<br\s*/?>|</p>|</div>#i', "\n", $html);
-                return html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                return [$this->htmlToText($part['content']), $part['content']];
             }
         }
 
-        return '';
+        return ['', ''];
     }
 }

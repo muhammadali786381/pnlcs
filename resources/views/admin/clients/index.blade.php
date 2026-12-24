@@ -5,7 +5,7 @@
 <div class="page-header">
     <h1>{{ __('admin.clients.title') }}</h1>
     <div style="display:flex;gap:8px;align-items:center;">
-        <a href="{{ route("admin.clients.index") }}?export=csv" class="btn btn-default btn-sm">
+        <a href="{{ route("admin.clients.export", request()->only("search", "status", "group_id")) }}" class="btn btn-default btn-sm">
             <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>{{ __('common.actions.export_csv') }}</a>
         <a href="{{ route("admin.clients.create") }}" class="btn btn-primary">
             <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
@@ -14,24 +14,28 @@
     </div>
 </div>
 
+@php
+    $clientTabs = [
+        '' => __('common.misc.all_statuses'),
+        'active' => __('admin.clients.active'),
+        'inactive' => __('admin.clients.inactive'),
+        'closed' => __('admin.clients.closed'),
+    ];
+@endphp
+
+<!-- Status Filter Tabs -->
+<x-status-tabs route="admin.clients.index" :items="$clientTabs" :active="request('status')" :query="request()->only('search', 'group_id')" />
+
 <!-- Filter Bar -->
 <div class="card" style="margin-bottom:16px;">
     <div class="card-body" style="padding:12px 16px;">
         <form method="GET" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;">
+            @if(is_string(request('status')))<input type="hidden" name="status" value="{{ request('status') }}">@endif
             <div class="form-group" style="margin:0;flex:1;min-width:200px;">
                 <label class="form-label">{{ __('common.actions.search') }}</label>
                 <input type="text" name="search" value="{{ request("search") }}"
                     placeholder="{{ __('common.placeholder.search_clients') }}"
                     class="form-control">
-            </div>
-            <div class="form-group" style="margin:0;">
-                <label class="form-label">{{ __('admin.clients.status_label') }}</label>
-                <select name="status" class="form-control" style="width:auto;">
-                    <option value="">{{ __('common.misc.all_statuses') }}</option>
-                    <option value="active" {{ request("status") == "active" ? "selected" : "" }}>{{ __('admin.clients.active') }}</option>
-                    <option value="inactive" {{ request("status") == "inactive" ? "selected" : "" }}>{{ __('admin.clients.inactive') }}</option>
-                    <option value="closed" {{ request("status") == "closed" ? "selected" : "" }}>{{ __('admin.clients.closed') }}</option>
-                </select>
             </div>
             <div class="form-group" style="margin:0;">
                 <label class="form-label">{{ __('admin.clients.group_label') }}</label>

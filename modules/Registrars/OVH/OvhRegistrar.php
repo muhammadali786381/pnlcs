@@ -3,6 +3,8 @@
 namespace Modules\Registrars\OVH;
 
 use App\Contracts\ManagesWhoisPrivacy;
+use App\Contracts\ModuleConfigProviderInterface;
+use App\Contracts\ModuleOptionSourceInterface;
 use App\Contracts\RegistrarModuleInterface;
 use App\Contracts\SyncsDomainData;
 use App\Models\Client;
@@ -30,7 +32,7 @@ use Illuminate\Support\Facades\Log;
  * (nameservers, auth code, transfer lock, renew, info) hit the domain service
  * endpoints directly.
  */
-class OvhRegistrar implements ManagesWhoisPrivacy, RegistrarModuleInterface, SyncsDomainData
+class OvhRegistrar implements ManagesWhoisPrivacy, ModuleConfigProviderInterface, ModuleOptionSourceInterface, RegistrarModuleInterface, SyncsDomainData
 {
     use MapsClientFields;
     use MapsTldCategories;
@@ -66,6 +68,44 @@ class OvhRegistrar implements ManagesWhoisPrivacy, RegistrarModuleInterface, Syn
             ['name' => 'margin_percent', 'label' => 'Margin (%)', 'type' => 'text', 'required' => false, 'default' => '0'],
             ['name' => 'csa_field', 'label' => 'OVH contact field', 'type' => 'select', 'options' => $fieldOptions, 'required' => false],
         ];
+    }
+
+    public function configSchema(string $scope): array
+    {
+        if ($scope !== 'registrar') {
+            return [];
+        }
+
+        return [
+            ['name' => 'app_key', 'label' => 'Application Key', 'type' => 'text', 'required' => true],
+            ['name' => 'app_secret', 'label' => 'Application Secret', 'type' => 'password', 'required' => true],
+            ['name' => 'consumer_key', 'label' => 'Consumer Key', 'type' => 'password', 'required' => true],
+            ['name' => 'region', 'label' => 'API Region', 'type' => 'select', 'options' => ['eu' => 'Europe (EU)', 'ca' => 'Canada (CA)', 'us' => 'United States (US)'], 'default' => 'eu'],
+            ['name' => 'subsidiary', 'label' => 'Subsidiary (ovhSubsidiary)', 'type' => 'text', 'default' => 'PL'],
+            ['name' => 'margin_percent', 'label' => 'Margin (%)', 'type' => 'text', 'default' => '0'],
+            ['name' => 'csa_field', 'label' => 'OVH contact field', 'type' => 'select', 'options' => ['' => '— Auto —'], 'options_source' => 'contactFieldOptions'],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function credentialRequirement(): array
+    {
+        return ['kind' => 'none', 'required' => false, 'fields' => []];
+    }
+
+    public function optionSources(): array
+    {
+        return ['contactFieldOptions'];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function contactFieldOptions(): array
+    {
+        return ['' => '— Auto —'] + $this->clientCustomFieldOptions();
     }
 
     /** Verify the credentials and reach the API, for the registrars screen. */
@@ -372,7 +412,8 @@ class OvhRegistrar implements ManagesWhoisPrivacy, RegistrarModuleInterface, Syn
      * Pull the OVH purchase prices — with the configured margin applied and
      * rounded up to a whole unit of the shop currency — onto the TLDs whose
      * auto registrar is OVH. Refused unless OVH quotes in that currency.
-     * Run manually from the registrars screen.
+     * An extension's own margin wins over the registrar's, and an extension
+     * set not to sync keeps its prices. Run manually from the registrars screen.
      */
     public function syncPrices(): array
     {
@@ -411,11 +452,7 @@ class OvhRegistrar implements ManagesWhoisPrivacy, RegistrarModuleInterface, Syn
             $changes = [];
             $skippedExtensions = [];
 
-            foreach (DomainPricing::whereNotNull('auto_registrar')->get() as $tld) {
-                if (strtolower(trim((string) $tld->auto_registrar)) !== 'ovh') {
-                    continue;
-                }
-
+            foreach (DomainPricing::syncableFor('ovh') as $tld) {
                 $ext = ltrim((string) $tld->extension, '.');
                 if ($ext === '') {
                     continue;
@@ -434,7 +471,7 @@ class OvhRegistrar implements ManagesWhoisPrivacy, RegistrarModuleInterface, Syn
                 // panel does not know, so the operator's own number stays.
                 $next = [];
                 foreach (['register' => 'register_price', 'renew' => 'renew_price', 'transfer' => 'transfer_price'] as $from => $column) {
-                    $value = $this->withMargin($price[$from] ?? null, $margin, $factor);
+                    $value = $this->withMargin($price[$from] ?? null, $tld->marginOr($margin), $factor);
                     if ($value !== null) {
                         $next[$column] = $value;
                     }

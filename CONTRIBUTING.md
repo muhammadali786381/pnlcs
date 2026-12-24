@@ -32,7 +32,7 @@ pnlcs/
 ├── config/               # Configuration files
 ├── database/             # Migrations, seeders, factories
 ├── docs/                 # Project documentation
-├── lang/                 # Translations (30 locales)
+├── lang/                 # Translations (31 locales)
 ├── modules/              # Plug-in modules (gateways, registrars, servers, SSL, addons, reports)
 ├── public/               # Web entry point
 ├── resources/            # Views (Blade), CSS, JS sources
@@ -131,12 +131,20 @@ Both are CI-enforced — please run them locally before pushing.
 php artisan test
 ```
 
-On a machine with several cores the suite runs about three times faster in parallel. The installer's tests share `storage/installed.lock`, so they run in a second, serial pass:
+On a machine with several cores the suite runs about three times faster in parallel. Both passes in one command:
+
+```bash
+composer test:parallel
+```
+
+The second pass is not optional. The installer's tests park `storage/installed.lock` and put it back, and the uploaded invoice template is one file the whole installation shares, so in parallel another worker's request met an installer that was open or closed at the wrong moment and failed on an assertion that had nothing to do with it - a redirect to `/install` where a page was expected. They run in a serial pass of their own (`tests/Pest.php` lists them):
 
 ```bash
 php artisan test --parallel --exclude-group=serial
 php artisan test --group=serial
 ```
+
+A plain `php artisan test --parallel`, without `--exclude-group=serial`, is the one command that does not work: it is the two passes at once, and it fails a different handful of innocent tests on every run (#681).
 
 Each parallel process works on its own copy of the test database (`pnlcs_test_test_1`, `_2`, …), so the database user needs to be allowed to create them.
 
@@ -146,12 +154,12 @@ CI runs the same suite plus Pint and PHPStan.
 
 ## Translations
 
-PNLCS ships 30 locales. To add or fix translations:
+PNLCS ships 31 locales. To add or fix translations:
 
 - Locale files live under `lang/{code}/`
 - Add the key in `lang/en/...` first (English is canonical)
 - Every new key must also exist in `tr`, `de`, `pl` and `zh`, in the same key order as English; the parity tests fail otherwise. If you cannot write one of them, say so in the PR and a maintainer will add it
-- The other 25 languages are community languages: a key they do not have shows in English, so a new key does not have to be written in them
+- The other 26 languages are community languages: a key they do not have shows in English, so a new key does not have to be written in them
 - Every language must keep the English placeholders (`:name`) and exactly its HTML tags; `php artisan test --filter=Translation` checks it
 - Provide the corresponding entry in your target locale
 - The full guide, including texts that stay the same as English: [docs/developer/translations.md](docs/developer/translations.md)

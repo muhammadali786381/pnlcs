@@ -6,26 +6,6 @@
     <h1><i class="fas fa-globe"></i> {{ __('admin.registrars.title') }}</h1>
 </div>
 
-<?php $defaultChoices = ($registrars ?? collect())->filter(fn ($reg) => $reg->active && $reg->registrar_name !== 'manual'); ?>
-<div class="card" style="margin-bottom:15px;">
-    <div class="card-body">
-        <form method="POST" action="{{ route('admin.config.registrars.default') }}" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;">
-            @csrf
-            <div class="form-group" style="margin:0;min-width:240px;">
-                <label class="form-label" for="default_registrar">{{ __('admin.registrars.default_registrar') }}</label>
-                <select id="default_registrar" name="default_registrar" class="form-control">
-                    <option value="">{{ __('admin.registrars.default_none') }}</option>
-                    @foreach($defaultChoices as $reg)
-                    <option value="{{ $reg->registrar_name }}" @selected(($defaultRegistrar ?? '') === $reg->registrar_name)>{{ $reg->label }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <button type="submit" class="btn btn-default btn-sm">{{ __('common.actions.save') }}</button>
-        </form>
-        <p style="font-size:12px;color:#777;margin:8px 0 0;">{{ __('admin.registrars.default_hint') }}</p>
-    </div>
-</div>
-
 @if(($registrars ?? collect())->isEmpty())
 <div class="card"><div class="card-body" style="text-align:center;padding:40px;color:#999;">{{ __('admin.registrars.no_registrars') }}</div></div>
 @else
@@ -60,7 +40,8 @@
                         $type = $field['type'] ?? 'text';
                     @endphp
                     <div class="form-group">
-                        <label class="form-label">{{ $field['label'] ?? ucfirst(str_replace('_', ' ', $key)) }}</label>
+                        @php($fieldLabel = $field['label'] ?? ucfirst(str_replace('_', ' ', $key)))
+                        <label class="form-label">{{ \Illuminate\Support\Facades\Lang::has($fieldLabel) ? __($fieldLabel) : $fieldLabel }}</label>
                         @if($type === 'password')
                             {{-- A stored secret never travels back to the browser. It used to be
                                  printed into value=, which put the live registrar password in the
@@ -69,7 +50,7 @@
                             <input type="password" name="settings[{{ $key }}]" value="" class="form-control" autocomplete="new-password" placeholder="{{ (string) $value !== '' ? __('admin.settings.smtp_password_keep') : '' }}">
                         @elseif($type === 'textarea')
                             <textarea name="settings[{{ $key }}]" rows="3" class="form-control">{{ $value }}</textarea>
-                        @elseif($type === 'yesno')
+                        @elseif($type === 'yesno' || $type === 'bool' || $type === 'boolean')
                             <select name="settings[{{ $key }}]" class="form-control">
                                 <option value="0" {{ (string) $value === '0' ? 'selected' : '' }}>{{ __('common.no') }}</option>
                                 <option value="1" {{ (string) $value === '1' ? 'selected' : '' }}>{{ __('common.yes') }}</option>

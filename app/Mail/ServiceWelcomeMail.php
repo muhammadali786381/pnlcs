@@ -5,6 +5,7 @@ namespace App\Mail;
 use App\Models\Service;
 use App\Mail\Concerns\LocalizesToRecipient;
 use App\Models\Setting;
+use App\Services\Module\ModuleManifestResolver;
 use App\Services\ProvisioningService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
@@ -50,9 +51,10 @@ class ServiceWelcomeMail extends Mailable implements ShouldQueue
                 'service' => $this->service,
                 'companyName' => company_name(),
                 // Access details. The control panel URL is the reliable front
-                // door (same host:port this system talks to); the password is
-                // the provisioning password, decrypted by the model cast.
-                'panelUrl' => $host && $server?->port ? "https://{$host}:{$server->port}" : null,
+                // door: the port the module names for customers, otherwise
+                // the host:port this system talks to. The password is the
+                // provisioning password, decrypted by the model cast.
+                'panelUrl' => $this->panelUrl($host, $server?->port ? (int) $server->port : null),
                 'accessHost' => $host,
                 'password' => $this->service->password,
                 'sshLevel' => $sshLevel,
@@ -70,6 +72,31 @@ class ServiceWelcomeMail extends Mailable implements ShouldQueue
     }
 
     /**
+     * Where the customer signs in. A panel that serves customers on another
+     * port than its API says so on its manifest (cPanel answers WHM on 2087
+     * and customers on 2083); without that, the server's port is the answer,
+     * as it always was.
+     */
+    private function panelUrl(?string $host, ?int $serverPort): ?string
+    {
+        if (! $host || ! $serverPort) {
+            return null;
+        }
+
+        $port = $serverPort;
+        try {
+            $module = app(ProvisioningService::class)->resolveModule($this->service);
+            if ($module) {
+                $port = app(ModuleManifestResolver::class)->for($module)->clientPanelPort ?? $serverPort;
+            }
+        } catch (\Throwable $e) {
+            // An unknown or broken module must not cost the customer the mail.
+        }
+
+        return "https://{$host}:{$port}";
+    }
+
+    /**
      * Hostname the customer's mail client connects to, or null when this
      * service has no mailboxes (a domain-only or unprovisioned service).
      */
@@ -84,7 +111,9 @@ class ServiceWelcomeMail extends Mailable implements ShouldQueue
         if (! $module || ! method_exists($module, 'hostingFeatures') || ! method_exists($module, 'mailHostname')) {
             return null;
         }
-        if (! in_array('emails', $module->hostingFeatures($this->service), true)) {
+        // The service's own list, not the module's: an addon may have hidden the
+        // mailboxes for it (ServiceHostingFeatures).
+        if (! in_array('emails', $this->service->hostingFeatureKeys(), true)) {
             return null;
         }
 

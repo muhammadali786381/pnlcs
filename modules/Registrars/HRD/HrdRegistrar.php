@@ -4,6 +4,8 @@ namespace Modules\Registrars\HRD;
 
 use App\Contracts\CannotManageTransferLock;
 use App\Contracts\ManagesWhoisPrivacy;
+use App\Contracts\ModuleConfigProviderInterface;
+use App\Contracts\ModuleOptionSourceInterface;
 use App\Contracts\RegistrarModuleInterface;
 use App\Contracts\SyncsDomainData;
 use App\Models\Currency;
@@ -30,7 +32,7 @@ use Illuminate\Support\Facades\Log;
  * registered asynchronously: domainCreate() returns an action id which can be
  * followed with actionInfo().
  */
-class HrdRegistrar implements CannotManageTransferLock, ManagesWhoisPrivacy, RegistrarModuleInterface, SyncsDomainData
+class HrdRegistrar implements CannotManageTransferLock, ManagesWhoisPrivacy, ModuleConfigProviderInterface, ModuleOptionSourceInterface, RegistrarModuleInterface, SyncsDomainData
 {
     /** HRD publishes its partner prices in złoty. */
     private const QUOTE_CURRENCY = 'PLN';
@@ -66,6 +68,48 @@ class HrdRegistrar implements CannotManageTransferLock, ManagesWhoisPrivacy, Reg
             ['name' => 'margin_percent', 'label' => __('admin.registrars.margin_percent'), 'type' => 'text', 'required' => false, 'default' => '0'],
             ['name' => 'csa_field', 'label' => 'CSA field', 'type' => 'select', 'options' => $fieldOptions, 'required' => false],
         ];
+    }
+
+    public function configSchema(string $scope): array
+    {
+        if ($scope !== 'registrar') {
+            return [];
+        }
+
+        return [
+            ['name' => 'api_login', 'label' => 'Login', 'type' => 'text', 'required' => true],
+            ['name' => 'api_hash', 'label' => 'API Hash', 'type' => 'password', 'required' => true],
+            ['name' => 'api_pass', 'label' => 'API Password', 'type' => 'password', 'required' => true],
+            ['name' => 'default_ns_group', 'label' => 'Default NS Group ID', 'type' => 'text'],
+            ['name' => 'margin_percent', 'label' => __('admin.registrars.margin_percent'), 'type' => 'text', 'default' => '0'],
+            ['name' => 'csa_field', 'label' => 'CSA field', 'type' => 'select', 'options' => ['' => '— Auto —'], 'options_source' => 'contactFieldOptions'],
+        ];
+    }
+
+    /**
+     * The registrar scope stores secrets in registrar_settings, encrypted, so
+     * there is no separate credential mapping.
+     *
+     * @return array<string, mixed>
+     */
+    public function credentialRequirement(): array
+    {
+        return ['kind' => 'none', 'required' => false, 'fields' => []];
+    }
+
+    public function optionSources(): array
+    {
+        return ['contactFieldOptions'];
+    }
+
+    /**
+     * The client custom fields an operator can point a domain's CSA at.
+     *
+     * @return array<string, string>
+     */
+    public function contactFieldOptions(): array
+    {
+        return ['' => '— Auto —'] + $this->clientCustomFieldOptions();
     }
 
     /**
@@ -118,7 +162,9 @@ class HrdRegistrar implements CannotManageTransferLock, ManagesWhoisPrivacy, Reg
     /**
      * Pull the partner purchase prices from HRD and write them — with the
      * configured margin applied and rounded up to a whole złoty — onto the TLDs
-     * whose auto registrar is HRD. Run manually from the registrars screen.
+     * whose auto registrar is HRD. An extension's own margin wins over the
+     * registrar's, and an extension set not to sync keeps its prices. Run
+     * manually from the registrars screen.
      *
      * @return array{success: bool, updated?: int, unchanged?: int, skipped?: int, message?: string}
      */
@@ -144,11 +190,7 @@ class HrdRegistrar implements CannotManageTransferLock, ManagesWhoisPrivacy, Reg
             $changes = [];
             $skippedExtensions = [];
 
-            foreach (DomainPricing::whereNotNull('auto_registrar')->get() as $tld) {
-                if (strtolower(trim((string) $tld->auto_registrar)) !== 'hrd') {
-                    continue;
-                }
-
+            foreach (DomainPricing::syncableFor('hrd') as $tld) {
                 $ext = ltrim((string) $tld->extension, '.');
                 if (! array_key_exists($ext, $prices)) {
                     $skipped++;
@@ -163,7 +205,7 @@ class HrdRegistrar implements CannotManageTransferLock, ManagesWhoisPrivacy, Reg
                 // operator's own number stays.
                 $next = [];
                 foreach (['register' => 'register_price', 'renew' => 'renew_price', 'transfer' => 'transfer_price', 'restore' => 'restore_price'] as $from => $column) {
-                    $value = $this->withMargin($prices[$ext][$from] ?? null, $margin, $factor);
+                    $value = $this->withMargin($prices[$ext][$from] ?? null, $tld->marginOr($margin), $factor);
                     if ($value !== null) {
                         $next[$column] = $value;
                     }
