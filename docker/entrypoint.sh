@@ -4,8 +4,10 @@ set -e
 
 cd /var/www/html
 
-# Always recreate .env from example so Coolify's OS env vars take precedence
-cp .env.example .env
+# Coolify creates .env with runtime vars — only create from example if missing
+if [ ! -f .env ]; then
+    cp .env.example .env
+fi
 
 # Ensure storage directories exist (including file cache subdirs)
 mkdir -p storage/logs storage/framework/cache/data storage/framework/sessions storage/framework/views storage/framework/testing
@@ -21,6 +23,9 @@ fi
 php artisan config:cache
 php artisan route:cache
 php artisan view:cache
+
+# Debug: verify S3 config after caching
+php artisan tinker --execute="echo 'Filesystem: ' . config('filesystems.default') . ' | S3 key: ' . (config('filesystems.disks.s3.key') ? 'SET' : 'NOT SET') . ' | S3 bucket: ' . config('filesystems.disks.s3.bucket');" 2>/dev/null || true
 
 # Run migrations
 php artisan migrate --force --no-interaction
