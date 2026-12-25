@@ -83,7 +83,7 @@ class TicketReplyMail extends Mailable implements ShouldQueue
         $files = $this->staffFiles();
 
         return $files === []
-            || array_sum(array_map(fn (string $path) => Storage::disk('local')->size($path), $files)) <= self::attachmentLimit() * 1024 * 1024;
+            || array_sum(array_map(fn (string $path) => Storage::disk()->size($path), $files)) <= self::attachmentLimit() * 1024 * 1024;
     }
 
     /**
@@ -106,7 +106,7 @@ class TicketReplyMail extends Mailable implements ShouldQueue
 
         return array_values(array_filter(
             $this->ticket->replies()->find($replyId)?->attachmentPaths() ?? [],
-            fn (string $path) => Storage::disk('local')->exists($path),
+            fn (string $path) => Storage::disk()->exists($path),
         ));
     }
 

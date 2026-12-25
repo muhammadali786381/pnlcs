@@ -190,15 +190,15 @@ class TicketController extends Controller
 
     private function download(?string $path): StreamedResponse
     {
-        abort_if(! $path || ! Storage::disk('local')->exists($path), 404);
+        abort_if(! $path || ! Storage::disk()->exists($path), 404);
 
-        return Storage::disk('local')->download($path, basename($path));
+        return Storage::disk()->download($path, basename($path));
     }
 
     /** The path the uploaded file was stored under, or null when none was sent. */
     private function storeAttachment(Request $request, Ticket $ticket): ?string
     {
-        return $request->file('attachment')?->store("ticket-attachments/{$ticket->id}", 'local') ?: null;
+        return $request->file('attachment')?->store("ticket-attachments/{$ticket->id}") ?: null;
     }
 
     /**

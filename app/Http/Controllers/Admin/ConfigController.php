@@ -2308,7 +2308,7 @@ class ConfigController extends Controller
         if ($request->hasFile('file')) {
             $file = $request->file('file');
             $name = preg_replace('/[^A-Za-z0-9._-]+/', '-', $file->getClientOriginalName()) ?: 'download';
-            $path = $file->storeAs('downloads/'.Str::uuid(), $name, Download::DISK);
+            $path = $file->storeAs('downloads/'.Str::uuid(), $name);
 
             $download->deleteStoredFile();
             $download->type = 'file';

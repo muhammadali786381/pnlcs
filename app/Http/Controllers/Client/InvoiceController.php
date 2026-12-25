@@ -359,7 +359,7 @@ class InvoiceController extends Controller
 
         $receiptPath = null;
         if ($request->hasFile('receipt')) {
-            $receiptPath = $request->file('receipt')->store("payment-receipts/{$invoice->id}", 'local');
+            $receiptPath = $request->file('receipt')->store("payment-receipts/{$invoice->id}");
         }
 
         // The form asks for the amount in the currency the customer paid at

@@ -150,7 +150,7 @@ class ClosedTicketPruner
 
     private function removeAttachments(Ticket $ticket): void
     {
-        $disk = Storage::disk('local');
+        $disk = Storage::disk();
         foreach ($this->files($ticket) as $path) {
             if ($disk->exists($path)) {
                 $disk->delete($path);

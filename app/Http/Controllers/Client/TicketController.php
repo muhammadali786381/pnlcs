@@ -121,7 +121,7 @@ class TicketController extends Controller
 
         if ($request->hasFile('attachment')) {
             $file = $request->file('attachment');
-            $path = $file->store("ticket-attachments/{$ticket->id}", 'local');
+            $path = $file->store("ticket-attachments/{$ticket->id}");
             $ticket->update(['attachment' => $path]);
         }
 
@@ -218,7 +218,7 @@ class TicketController extends Controller
 
         if ($request->hasFile('attachment')) {
             $file = $request->file('attachment');
-            $path = $file->store("ticket-attachments/{$ticket->id}", 'local');
+            $path = $file->store("ticket-attachments/{$ticket->id}");
             $replyData['attachment'] = $path;
         }
 
@@ -249,8 +249,8 @@ class TicketController extends Controller
         $index = filter_var($request->query('file', 0), FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
         $path = $index === false ? null : ($message->attachmentPaths()[$index] ?? null);
 
-        abort_if(! $path || ! Storage::disk('local')->exists($path), 404);
+        abort_if(! $path || ! Storage::disk()->exists($path), 404);
 
-        return Storage::disk('local')->download($path, basename($path));
+        return Storage::disk()->download($path, basename($path));
     }
 }

@@ -73,7 +73,7 @@ class TicketMessageEditor
             $this->saveWithoutTouching($reply, ['message' => '', 'attachment' => null, 'editor' => $by, 'removed_at' => now()]);
         });
 
-        $disk = Storage::disk('local');
+        $disk = Storage::disk();
         foreach ($files as $path) {
             if ($disk->exists($path)) {
                 $disk->delete($path);

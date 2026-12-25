@@ -78,7 +78,7 @@ class TicketService
             $ticket->delete();
         });
 
-        $disk = Storage::disk('local');
+        $disk = Storage::disk();
         foreach ($files as $path) {
             if ($disk->exists($path)) {
                 $disk->delete($path);

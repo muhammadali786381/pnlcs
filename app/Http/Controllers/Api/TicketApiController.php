@@ -195,7 +195,7 @@ class TicketApiController extends BaseApiController
         }
 
         $index = (int) $request->attachmentindex;
-        $disk = \Illuminate\Support\Facades\Storage::disk('local');
+        $disk = \Illuminate\Support\Facades\Storage::disk();
 
         if (! isset($files[$index]) || ! $disk->exists($files[$index]['path'])) {
             return $this->error('Attachment Not Found', 404);

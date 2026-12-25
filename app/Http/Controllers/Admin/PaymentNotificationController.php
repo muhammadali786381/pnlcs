@@ -33,9 +33,9 @@ class PaymentNotificationController extends Controller
 
     public function receipt(PaymentNotification $paymentNotification)
     {
-        abort_unless($paymentNotification->receipt_path && Storage::disk('local')->exists($paymentNotification->receipt_path), 404);
+        abort_unless($paymentNotification->receipt_path && Storage::disk()->exists($paymentNotification->receipt_path), 404);
 
-        return Storage::disk('local')->response($paymentNotification->receipt_path);
+        return Storage::disk()->response($paymentNotification->receipt_path);
     }
 
     /**

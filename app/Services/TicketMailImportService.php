@@ -288,7 +288,7 @@ class TicketMailImportService
 
             $safeName = Str::random(20).'.'.$ext;
             $path = "ticket-attachments/{$ticket->id}/{$safeName}";
-            Storage::disk('local')->put($path, $attachment['content']);
+            Storage::disk()->put($path, $attachment['content']);
             $stored[] = $path;
         }
 

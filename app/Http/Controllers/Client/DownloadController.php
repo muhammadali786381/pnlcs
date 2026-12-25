@@ -57,7 +57,7 @@ class DownloadController extends Controller
         }
 
         if ($download->isStoredFile()) {
-            $disk = \Illuminate\Support\Facades\Storage::disk(Download::DISK);
+            $disk = \Illuminate\Support\Facades\Storage::disk();
             abort_unless($disk->exists((string) $download->location), 404);
 
             return $disk->download((string) $download->location, $download->fileName());

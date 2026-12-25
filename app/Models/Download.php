@@ -23,7 +23,7 @@ class Download extends Model
         return $this->belongsTo(DownloadCategory::class);
     }
 
-    /** Where uploaded files are kept: the private disk, never a public URL. */
+    /** @deprecated Use Storage::disk() directly — the default disk handles s3/local. */
     public const DISK = 'local';
 
     /**
@@ -44,7 +44,7 @@ class Download extends Model
     public function deleteStoredFile(): void
     {
         if ($this->isStoredFile() && filled($this->location)) {
-            \Illuminate\Support\Facades\Storage::disk(self::DISK)->delete($this->location);
+            \Illuminate\Support\Facades\Storage::disk()->delete($this->location);
         }
     }
 
