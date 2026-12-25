@@ -797,7 +797,7 @@ class SettingController extends Controller
         // The extension comes from the content the rule checked, not from the
         // name the browser sent: logo.html holding a PNG is still a PNG.
         $filename = 'logo_' . time() . '.' . $file->guessExtension();
-        $path = Storage::putFileAs('branding', $file, $filename, 'public');
+        $path = Storage::putFileAs('branding', $file, $filename);
 
         Setting::set('custom_logo_path', Storage::url($path), 'appearance');
         ThemeService::clearCache();
@@ -816,7 +816,7 @@ class SettingController extends Controller
 
         $file = $request->file('favicon');
         $filename = 'favicon_' . time() . '.' . $file->guessExtension();
-        $path = Storage::putFileAs('branding', $file, $filename, 'public');
+        $path = Storage::putFileAs('branding', $file, $filename);
 
         Setting::set('custom_favicon_path', Storage::url($path), 'appearance');
         ThemeService::clearCache();
