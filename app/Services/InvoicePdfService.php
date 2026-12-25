@@ -94,10 +94,11 @@ class InvoicePdfService
             // S3/R2: absolute URL — download to a temp file for DomPDF
             if (preg_match('#^https?://#i', $web)) {
                 $storagePath = 'branding/' . basename($web);
-                if (Storage::exists($storagePath)) {
+                $disk = Storage::disk(config('filesystems.disks.s3.key') ? 's3' : 'public');
+                if ($disk->exists($storagePath)) {
                     $tmp = sys_get_temp_dir() . '/' . basename($web);
                     if (! is_file($tmp)) {
-                        file_put_contents($tmp, Storage::get($storagePath));
+                        file_put_contents($tmp, $disk->get($storagePath));
                     }
                     return $tmp;
                 }

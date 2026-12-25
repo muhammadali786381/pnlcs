@@ -787,6 +787,12 @@ class SettingController extends Controller
     // LOGO & FAVICON
     // ═══════════════════════════════════════════════════════
 
+    /** S3 when credentials exist, otherwise public (local). */
+    private function brandingDisk(): \Illuminate\Contracts\Filesystem\Filesystem
+    {
+        return Storage::disk(config('filesystems.disks.s3.key') ? 's3' : 'public');
+    }
+
     public function uploadLogo(Request $request)
     {
         $request->validate([
@@ -797,9 +803,10 @@ class SettingController extends Controller
         // The extension comes from the content the rule checked, not from the
         // name the browser sent: logo.html holding a PNG is still a PNG.
         $filename = 'logo_' . time() . '.' . $file->guessExtension();
-        $path = Storage::putFileAs('branding', $file, $filename);
+        $disk = $this->brandingDisk();
+        $disk->putFileAs('branding', $file, $filename);
 
-        Setting::set('custom_logo_path', Storage::url($path), 'appearance');
+        Setting::set('custom_logo_path', $disk->url('branding/' . $filename), 'appearance');
         ThemeService::clearCache();
 
         return back()->with('success', __('messages.success.logo_uploaded'));
@@ -816,9 +823,10 @@ class SettingController extends Controller
 
         $file = $request->file('favicon');
         $filename = 'favicon_' . time() . '.' . $file->guessExtension();
-        $path = Storage::putFileAs('branding', $file, $filename);
+        $disk = $this->brandingDisk();
+        $disk->putFileAs('branding', $file, $filename);
 
-        Setting::set('custom_favicon_path', Storage::url($path), 'appearance');
+        Setting::set('custom_favicon_path', $disk->url('branding/' . $filename), 'appearance');
         ThemeService::clearCache();
 
         return back()->with('success', __('messages.success.favicon_uploaded'));
@@ -828,7 +836,7 @@ class SettingController extends Controller
     {
         $url = Setting::get('custom_logo_path', '');
         if ($url) {
-            Storage::delete('branding/' . basename($url));
+            $this->brandingDisk()->delete('branding/' . basename($url));
         }
         Setting::set('custom_logo_path', '', 'appearance');
         ThemeService::clearCache();
@@ -844,7 +852,7 @@ class SettingController extends Controller
     {
         $url = Setting::get("custom_favicon_path", "");
         if ($url) {
-            Storage::delete('branding/' . basename($url));
+            $this->brandingDisk()->delete('branding/' . basename($url));
         }
         Setting::set("custom_favicon_path", "", "appearance");
         ThemeService::clearCache();
