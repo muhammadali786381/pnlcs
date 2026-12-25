@@ -12,6 +12,7 @@ use BaconQrCode\Common\ErrorCorrectionLevel;
 use BaconQrCode\Renderer\GDLibRenderer;
 use BaconQrCode\Writer;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Support\Facades\Storage;
 use Modules\Gateways\BankTransfer\BankTransferModule;
 use Modules\Ksef\KsefSettings;
 use Symfony\Component\HttpFoundation\Response;
@@ -89,6 +90,20 @@ class InvoicePdfService
             if ($web === '' || str_contains($web, '..')) {
                 continue;
             }
+
+            // S3/R2: absolute URL — download to a temp file for DomPDF
+            if (preg_match('#^https?://#i', $web)) {
+                $storagePath = 'branding/' . basename($web);
+                if (Storage::exists($storagePath)) {
+                    $tmp = sys_get_temp_dir() . '/' . basename($web);
+                    if (! is_file($tmp)) {
+                        file_put_contents($tmp, Storage::get($storagePath));
+                    }
+                    return $tmp;
+                }
+                continue;
+            }
+
             $file = public_path(ltrim($web, '/'));
             if (is_file($file)) {
                 return $file;

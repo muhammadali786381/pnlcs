@@ -14,6 +14,7 @@ use App\Support\Timezones;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 use Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport;
 
 class SettingController extends Controller
@@ -796,9 +797,9 @@ class SettingController extends Controller
         // The extension comes from the content the rule checked, not from the
         // name the browser sent: logo.html holding a PNG is still a PNG.
         $filename = 'logo_' . time() . '.' . $file->guessExtension();
-        $file->move(public_path('branding'), $filename);
+        $path = Storage::putFileAs('branding', $file, $filename, 'public');
 
-        Setting::set('custom_logo_path', '/branding/' . $filename, 'appearance');
+        Setting::set('custom_logo_path', Storage::url($path), 'appearance');
         ThemeService::clearCache();
 
         return back()->with('success', __('messages.success.logo_uploaded'));
@@ -815,9 +816,9 @@ class SettingController extends Controller
 
         $file = $request->file('favicon');
         $filename = 'favicon_' . time() . '.' . $file->guessExtension();
-        $file->move(public_path('branding'), $filename);
+        $path = Storage::putFileAs('branding', $file, $filename, 'public');
 
-        Setting::set('custom_favicon_path', '/branding/' . $filename, 'appearance');
+        Setting::set('custom_favicon_path', Storage::url($path), 'appearance');
         ThemeService::clearCache();
 
         return back()->with('success', __('messages.success.favicon_uploaded'));
@@ -825,9 +826,9 @@ class SettingController extends Controller
 
     public function removeLogo()
     {
-        $path = Setting::get('custom_logo_path', '');
-        if ($path && file_exists(public_path($path))) {
-            unlink(public_path($path));
+        $url = Setting::get('custom_logo_path', '');
+        if ($url) {
+            Storage::delete('branding/' . basename($url));
         }
         Setting::set('custom_logo_path', '', 'appearance');
         ThemeService::clearCache();
@@ -841,9 +842,9 @@ class SettingController extends Controller
 
     public function removeFavicon()
     {
-        $path = Setting::get("custom_favicon_path", "");
-        if ($path && file_exists(public_path($path))) {
-            unlink(public_path($path));
+        $url = Setting::get("custom_favicon_path", "");
+        if ($url) {
+            Storage::delete('branding/' . basename($url));
         }
         Setting::set("custom_favicon_path", "", "appearance");
         ThemeService::clearCache();
