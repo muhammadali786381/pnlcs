@@ -4,10 +4,8 @@ set -e
 
 cd /var/www/html
 
-# Ensure .env exists (key:generate needs it)
-if [ ! -f .env ]; then
-    cp .env.example .env
-fi
+# Always recreate .env from example so Coolify's OS env vars take precedence
+cp .env.example .env
 
 # Ensure storage directories exist (including file cache subdirs)
 mkdir -p storage/logs storage/framework/cache/data storage/framework/sessions storage/framework/views storage/framework/testing
