@@ -24,9 +24,6 @@ php artisan config:cache
 php artisan route:cache
 php artisan view:cache
 
-# Debug: verify S3 config after caching
-php artisan tinker --execute="echo 'Filesystem: ' . config('filesystems.default') . ' | S3 key: ' . (config('filesystems.disks.s3.key') ? 'SET' : 'NOT SET') . ' | S3 bucket: ' . config('filesystems.disks.s3.bucket');" 2>/dev/null || true
-
 # Run migrations
 php artisan migrate --force --no-interaction
 
